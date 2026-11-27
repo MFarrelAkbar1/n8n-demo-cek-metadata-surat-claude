@@ -1,0 +1,313 @@
+{
+  "name": "DEMO - Cek Metadata Surat dengan Claude",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Cek Metadata Surat dengan Claude (Demo Lokal)",
+        "formDescription": "Unggah surat (PDF atau screenshot/scan PNG/JPG), lalu isi metadata seperti di library Persuratan. Claude akan membaca isi surat dan mengecek kesesuaiannya. Pakai surat contoh saja, bukan surat asli perusahaan.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "File Surat",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.png,.jpg,.jpeg,.webp",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Document Type",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Policies"
+                  },
+                  {
+                    "option": "SOPs"
+                  },
+                  {
+                    "option": "Work Instructions"
+                  },
+                  {
+                    "option": "Manual"
+                  },
+                  {
+                    "option": "Training"
+                  },
+                  {
+                    "option": "Letter of Decree"
+                  },
+                  {
+                    "option": "Integrity Pact"
+                  },
+                  {
+                    "option": "Guidelines"
+                  },
+                  {
+                    "option": "Form"
+                  },
+                  {
+                    "option": "Template"
+                  },
+                  {
+                    "option": "Agreement Letter"
+                  },
+                  {
+                    "option": "MoU"
+                  },
+                  {
+                    "option": "Letter of Interest"
+                  },
+                  {
+                    "option": "Addendum"
+                  },
+                  {
+                    "option": "Amandemen"
+                  },
+                  {
+                    "option": "Berit Acara"
+                  },
+                  {
+                    "option": "Notulen"
+                  },
+                  {
+                    "option": "Statement letter"
+                  },
+                  {
+                    "option": "Memo"
+                  },
+                  {
+                    "option": "Joint Operation"
+                  },
+                  {
+                    "option": "Attachment"
+                  },
+                  {
+                    "option": "Termination Letter"
+                  },
+                  {
+                    "option": "Letter"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Departement",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "IT"
+                  },
+                  {
+                    "option": "QHSE"
+                  },
+                  {
+                    "option": "Legal"
+                  },
+                  {
+                    "option": "Corsec"
+                  },
+                  {
+                    "option": "HCGS"
+                  },
+                  {
+                    "option": "SM"
+                  },
+                  {
+                    "option": "Finance"
+                  },
+                  {
+                    "option": "Procurment"
+                  },
+                  {
+                    "option": "Property"
+                  },
+                  {
+                    "option": "Parkir"
+                  },
+                  {
+                    "option": "SPBU"
+                  },
+                  {
+                    "option": "SPBE"
+                  },
+                  {
+                    "option": "SPBG"
+                  },
+                  {
+                    "option": "SPKLU"
+                  },
+                  {
+                    "option": "Biomassa"
+                  },
+                  {
+                    "option": "Accounting & Tax"
+                  },
+                  {
+                    "option": "WTP"
+                  },
+                  {
+                    "option": "UB 3"
+                  },
+                  {
+                    "option": "UB 1"
+                  },
+                  {
+                    "option": "UB 2"
+                  },
+                  {
+                    "option": "SPKL"
+                  },
+                  {
+                    "option": "Konstruksi"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Form Upload Surat",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d55fd42d-66a9-45e9-a8aa-fb458d707ee2",
+      "webhookId": "2f24e650-bd6b-4140-91eb-cc6c73ba1127"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Siapkan request ke API Claude dari file yang diunggah lewat form\nconst MODEL = 'claude-sonnet-5-5'; // ganti ke 'claude-haiku-5-5' kalau mau lebih murah\n\nconst DOC_TYPES = [\"Policies\", \"SOPs\", \"Work Instructions\", \"Manual\", \"Training\", \"Letter of Decree\", \"Integrity Pact\", \"Guidelines\", \"Form\", \"Template\", \"Agreement Letter\", \"MoU\", \"Letter of Interest\", \"Addendum\", \"Amandemen\", \"Berit Acara\", \"Notulen\", \"Statement letter\", \"Memo\", \"Joint Operation\", \"Attachment\", \"Termination Letter\", \"Letter\"];\nconst DEPTS = [\"IT\", \"QHSE\", \"Legal\", \"Corsec\", \"HCGS\", \"SM\", \"Finance\", \"Procurment\", \"Property\", \"Parkir\", \"SPBU\", \"SPBE\", \"SPBG\", \"SPKLU\", \"Biomassa\", \"Accounting & Tax\", \"WTP\", \"UB 3\", \"UB 1\", \"UB 2\", \"SPKL\", \"Konstruksi\"];\n\nconst item = $input.first();\nconst keys = Object.keys(item.binary || {});\nif (!keys.length) throw new Error('File surat tidak ditemukan di form.');\nconst key = keys[0];\nconst bin = item.binary[key];\nconst mime = (bin.mimeType || '').toLowerCase();\nconst buffer = await this.helpers.getBinaryDataBuffer(0, key);\nconst data = buffer.toString('base64');\n\nlet fileBlock;\nif (mime === 'application/pdf') {\n  fileBlock = { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };\n} else if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime)) {\n  fileBlock = { type: 'image', source: { type: 'base64', media_type: mime, data } };\n} else {\n  throw new Error('Format ' + mime + ' belum didukung. Simpan surat sebagai PDF atau gambar (PNG/JPG) dulu.');\n}\n\nconst docTypePengaju = item.json['Document Type'];\nconst deptPengaju = item.json['Departement'];\n\nconst prompt = `Kamu adalah pemeriksa metadata surat untuk sistem persuratan perusahaan.\nBaca dokumen terlampir (bisa berupa scan atau screenshot, lakukan OCR bila perlu).\n\nPengaju mengisi metadata berikut:\n- Document Type: ${docTypePengaju}\n- Departement: ${deptPengaju}\n\nPilihan Document Type yang valid: ${DOC_TYPES.join(', ')}\nPilihan Departement yang valid: ${DEPTS.join(', ')}\n\nTugas:\n1. Ambil informasi utama surat.\n2. Tentukan Document Type dan Departement yang paling sesuai dengan isi surat (harus dari daftar pilihan di atas).\n3. Bandingkan dengan isian pengaju.\n\nBalas HANYA dengan JSON valid tanpa teks lain, dengan format:\n{\n  \"nomor_surat\": \"string atau null\",\n  \"tanggal_surat\": \"string atau null\",\n  \"perihal\": \"string\",\n  \"penandatangan\": \"string atau null\",\n  \"doc_type_saran\": \"salah satu pilihan Document Type\",\n  \"departement_saran\": \"salah satu pilihan Departement\",\n  \"doc_type_sesuai\": true/false,\n  \"departement_sesuai\": true/false,\n  \"alasan\": \"penjelasan singkat dalam bahasa Indonesia\"\n}`;\n\nreturn [{\n  json: {\n    nama_file: bin.fileName,\n    doc_type_pengaju: docTypePengaju,\n    departement_pengaju: deptPengaju,\n    body: {\n      model: MODEL,\n      max_tokens: 1024,\n      messages: [{ role: 'user', content: [fileBlock, { type: 'text', text: prompt }] }]\n    }\n  }\n}];\n"
+      },
+      "name": "Siapkan Request Claude",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "4de8222a-caa4-4085-9f1f-00f55df68981"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Claude API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "155f4515-327f-49c1-8924-67509716075e"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ambil JSON dari jawaban Claude\nconst res = $input.first().json;\nconst prev = $('Siapkan Request Claude').first().json;\nconst text = (res.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim();\nlet hasil;\ntry {\n  hasil = JSON.parse(text.replace(/```json/g, '').replace(/```/g, '').trim());\n} catch (e) {\n  throw new Error('Jawaban Claude bukan JSON valid: ' + text.slice(0, 300));\n}\nconst semuaSesuai = hasil.doc_type_sesuai === true && hasil.departement_sesuai === true;\nreturn [{\n  json: {\n    nama_file: prev.nama_file,\n    doc_type_pengaju: prev.doc_type_pengaju,\n    departement_pengaju: prev.departement_pengaju,\n    ...hasil,\n    status: semuaSesuai ? 'SESUAI' : 'PERLU DIPERIKSA',\n    token_input: res.usage ? res.usage.input_tokens : null,\n    token_output: res.usage ? res.usage.output_tokens : null\n  }\n}];\n"
+      },
+      "name": "Baca Hasil Claude",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "e4a2c941-d68d-4d3f-a167-53afac450153"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "=Hasil Cek AI: {{ $json.status }}",
+        "completionMessage": "=Status: {{ $json.status }}\n\nFile: {{ $json.nama_file }}\nNomor surat: {{ $json.nomor_surat }}\nTanggal: {{ $json.tanggal_surat }}\nPerihal: {{ $json.perihal }}\nPenandatangan: {{ $json.penandatangan }}\n\nDocument Type — isian: {{ $json.doc_type_pengaju }} | saran AI: {{ $json.doc_type_saran }} | sesuai: {{ $json.doc_type_sesuai }}\nDepartement — isian: {{ $json.departement_pengaju }} | saran AI: {{ $json.departement_saran }} | sesuai: {{ $json.departement_sesuai }}\n\nAlasan: {{ $json.alasan }}",
+        "options": {}
+      },
+      "name": "Tampilkan Hasil",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        960,
+        0
+      ],
+      "id": "31f3d0ae-c50a-465c-b0a5-e581fb92c101",
+      "webhookId": "9d96549d-0b32-48b4-ad6c-ccdb3f2b544a"
+    }
+  ],
+  "connections": {
+    "Form Upload Surat": {
+      "main": [
+        [
+          {
+            "node": "Siapkan Request Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Request Claude": {
+      "main": [
+        [
+          {
+            "node": "Claude API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude API": {
+      "main": [
+        [
+          {
+            "node": "Baca Hasil Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca Hasil Claude": {
+      "main": [
+        [
+          {
+            "node": "Tampilkan Hasil",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
